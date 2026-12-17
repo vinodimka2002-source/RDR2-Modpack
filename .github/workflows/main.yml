@@ -29,15 +29,65 @@ jobs:
           find extracted -type f | sort
           echo "===== END ====="
 
-      - name: Read mod documentation
+
+      - name: Read compact mod information
         run: |
-          echo "===== PARLEY SETUP ====="
-          cat "extracted/Ток перекинуть в корневую рдр 2/Parley Setup.html" || true
+          python3 - <<'PY'
+          from pathlib import Path
+          from html.parser import HTMLParser
+          import xml.etree.ElementTree as ET
+          import re
 
-          echo "===== LML INSTALL FILES ====="
-          find extracted \( -name "install.xml" -o -name "content.xml" \) | while read file; do
-            echo "----- $file -----"
-            cat "$file"
-          done
+          root = Path("extracted/Ток перекинуть в корневую рдр 2")
 
-          echo "===== END DOCUMENTATION ====="
+          keywords = re.compile(
+              r"name|author|description|version|depend|requir|install|"
+              r"target|source|url|support|compatib|conflict|credit|"
+              r"script|mod|path|file",
+              re.I
+          )
+
+          class TextExtractor(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.parts = []
+              def handle_data(self, data):
+                  text = " ".join(data.split())
+                  if text:
+                      self.parts.append(text)
+
+          print("===== PARLEY SETUP =====")
+          html_file = root / "Parley Setup.html"
+          if html_file.exists():
+              parser = TextExtractor()
+              parser.feed(html_file.read_text(encoding="utf-8", errors="replace"))
+              lines = [x for x in parser.parts if keywords.search(x)]
+              for line in lines[:100]:
+                  print(line)
+
+          print("===== LML MOD INFORMATION =====")
+          files = list(root.rglob("install.xml")) + list(root.rglob("content.xml"))
+
+          for file in files:
+              print(f"\n--- {file.relative_to(root)} ---")
+              try:
+                  tree = ET.parse(file)
+                  count = 0
+                  for element in tree.iter():
+                      parts = [element.tag]
+                      parts += [f"{k}={v}" for k, v in element.attrib.items()]
+                      if element.text and element.text.strip():
+                          parts.append(element.text.strip())
+                      line = " | ".join(parts)
+                      if keywords.search(line):
+                          print(line[:500])
+                          count += 1
+                      if count >= 50:
+                          print("... limit reached")
+                          break
+              except Exception as e:
+                  print("XML error:", e)
+
+          print("\n===== END =====")
+          PY
+
