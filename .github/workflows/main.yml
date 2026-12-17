@@ -28,3 +28,16 @@ jobs:
           echo "===== MODPACK FILE STRUCTURE ====="
           find extracted -type f | sort
           echo "===== END ====="
+
+      - name: Read mod documentation
+        run: |
+          echo "===== PARLEY SETUP ====="
+          cat "extracted/Ток перекинуть в корневую рдр 2/Parley Setup.html" || true
+
+          echo "===== LML INSTALL FILES ====="
+          find extracted \( -name "install.xml" -o -name "content.xml" \) | while read file; do
+            echo "----- $file -----"
+            cat "$file"
+          done
+
+          echo "===== END DOCUMENTATION ====="
